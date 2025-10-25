@@ -1,0 +1,72 @@
+version: 1
+metadata:
+  name: Invite Generator (Fixed Import Version)
+entries:
+  - model: authentik_flows.flow
+    identifiers:
+      slug: invite-generator
+    attrs:
+      name: Invite Generator
+      title: Invite Generator
+      designation: stage_configuration
+      authentication: require_superuser
+      layout: stacked
+      policy_engine_mode: any
+
+  # Define the prompt field
+  - model: authentik_stages_prompt.prompt
+    identifiers:
+      name: email_prompt_field
+    attrs:
+      label: Email
+      field_key: email
+      type: email
+      required: true
+      placeholder: Enter email
+      order: 1
+
+  # Define the prompt stage with proper reference to field UUIDs
+  - model: authentik_stages_prompt.promptstage
+    identifiers:
+      name: get_user_email
+    attrs:
+      fields:
+        - !KeyOf authentik_stages_prompt.prompt name email_prompt_field
+
+  # Invitation stage
+  - model: authentik_stages_invitation.invitationstage
+    identifiers:
+      name: create_enrollment_invite
+    attrs:
+      flow: enrollment
+      expires: 604800        # 7 days
+      invite_type: enrollment
+      continue_flow_without_invite: false
+
+  # Redirect stage
+  - model: authentik_stages_redirect.redirectstage
+    identifiers:
+      name: redirect_to_enrollment
+    attrs:
+      keep_context: true
+      mode: flow
+      target_flow: enrollment
+
+  # Stage bindings
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      order: 0
+      stage: !KeyOf authentik_stages_prompt.promptstage name get_user_email
+      target: invite-generator
+
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      order: 1
+      stage: !KeyOf authentik_stages_invitation.invitationstage name create_enrollment_invite
+      target: invite-generator
+
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      order: 2
+      stage: !KeyOf authentik_stages_redirect.redirectstage name redirect_to_enrollment
+      target: invite-generator
